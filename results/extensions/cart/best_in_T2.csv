@@ -1,0 +1,7 @@
+task_id,R_star_T2,best_tree
+M-simple,0.0,a5=1 ? 1 : 0
+M-conj,0.0,a3=1 ? [a6=1 ? 1 : 0] : 0
+M-complex,0.2222222222222222,a1=1 ? [a2=1 ? 1 : 0] : [a5=1 ? 1 : 0]
+C-simple,0.0,safety=high ? 1 : 0
+C-conj,0.0,persons=more ? [safety=high ? 1 : 0] : 0
+C-complex,0.0,persons=more ? 1 : [safety=high ? 1 : 0]

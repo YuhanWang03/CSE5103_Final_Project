@@ -1,0 +1,23 @@
+{
+  "run_date": "2026-12-12",
+  "global_seed": 2026,
+  "repeats": 20,
+  "task_key_offset": 0,
+  "m_grid": [
+    50,
+    100,
+    200,
+    400
+  ],
+  "p_grid": [
+    0.0,
+    0.05,
+    0.1,
+    0.2,
+    0.3
+  ],
+  "scikit_learn": "1.9.1",
+  "n_trial_rows": 7200,
+  "paired_trials_checked": 2400,
+  "runtime_seconds": 36.612
+}

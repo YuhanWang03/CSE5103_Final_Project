@@ -1,0 +1,5 @@
+dataset,task_id,target_concept,expected_relation,H,H_size,domain_size,positive_rate,best_in_class_risk,best_in_class_risk_fraction,target_in_H,n_best_rules,best_rules
+Car,Car-orig,original UCI label != unacc,"computed, not pre-registered",H1,23,1728,0.29976851851851855,0.28703703703703703,31/108,False,1,safety=high
+Car,Car-orig,original UCI label != unacc,"computed, not pre-registered",H2,206,1728,0.29976851851851855,0.23032407407407407,199/864,False,1,persons=4 AND safety=high
+MONK,M3-concept,(a5 == 3 AND a4 == 1) OR (a5 != 4 AND a2 != 3)  [MONK-3],"computed, not pre-registered",H1,19,432,0.5277777777777778,0.3611111111111111,13/36,False,2,a2=1 | a2=2
+MONK,M3-concept,(a5 == 3 AND a4 == 1) OR (a5 != 4 AND a2 != 3)  [MONK-3],"computed, not pre-registered",H2,138,432,0.5277777777777778,0.3611111111111111,13/36,False,2,a2=1 | a2=2

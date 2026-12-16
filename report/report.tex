@@ -1,0 +1,419 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage[font=small,skip=4pt]{caption}
+\usepackage{xcolor}
+\usepackage[hidelinks]{hyperref}
+\usepackage{xurl}
+\usepackage{titlesec}
+\usepackage{float}
+
+\graphicspath{{../figures/}}
+\titlespacing*{\section}{0pt}{8pt}{3pt}
+\titlespacing*{\subsection}{0pt}{6pt}{2pt}
+\titlespacing*{\paragraph}{0pt}{4pt}{0.6em}
+\setlength{\textfloatsep}{8pt}
+\setlength{\floatsep}{6pt}
+\newtheoremstyle{plainhead}{\topsep}{\topsep}{\normalfont}{}{\scshape}{.}{.5em}{}
+\theoremstyle{plainhead}
+\newtheorem{lemma}{Lemma}
+\renewcommand{\qedsymbol}{}
+\newcommand{\Rs}{R^{*}_{H}}
+\newcommand{\hh}{\hat h}
+
+\begin{document}
+\begin{center}
+{\Large\bfseries Learning under Label Noise: An Empirical Comparison of\\[2pt]Realizable and Agnostic Learning Settings}\\[6pt]
+Yuhan Wang
+\end{center}
+
+%======================================================================
+\section{Introduction}
+In class we saw two versions of PAC learning. In the realizable setting the target concept is in the hypothesis class $H$; in the agnostic setting even the best hypothesis in $H$ makes some mistakes~\cite{valiant1984}, \cite[Def.~4.10, Sec.~6.2]{textbook}. Label noise adds a third problem: under random classification noise (RCN)~\cite{angluin1988} some training labels are flipped, so even a realizable target gives data that no hypothesis fits perfectly. I wanted to see how these three things interact in practice: how much of a learner's error comes from the class, how much from the sample size, and how much from the noise.
+
+My original proposal was to train decision trees on MONK-1 with and without noise. The feedback pointed out two problems. Greedy tree learners have no optimality guarantee, so a bad result might only mean the algorithm got stuck, not that the class is too weak. And one dataset with one concept is not enough to say anything general. I changed the design in three ways. First, the learner is exact empirical risk minimization (ERM): I go through every rule in a small finite class, so the learned rule always has the lowest possible training error. Second, the input domains are small enough to list completely, so I can compute the true risk of every rule exactly instead of estimating it on a test set. Third, I use six target concepts on two datasets, chosen so that the target is in both classes, only in the larger one, or in neither. I did not use minimum-size consistent trees: with noisy labels a consistent tree may not exist (the same input can appear with both labels), and when it does exist it has fit the noise.
+
+My questions are: RQ1: how does label noise change the clean excess risk of exact ERM as the sample size $m$ grows? RQ2: how do the size of the class and realizability affect the error? RQ3: do the patterns repeat across concepts and datasets? After the main experiment I also ran six smaller extensions (E1--E6, Section~3).
+
+In short, noise only mattered much at $p\ge0.2$, and more data removed most of its effect. The difference between the two classes was mostly decided by what each class can represent. The picture changes once the noise is asymmetric: then ERM can converge to the wrong rule when the target is not realizable.
+
+%======================================================================
+\section{Setting and Theory}
+Let $X$ be a finite domain, $D$ the uniform distribution on $X$, and $f$ the clean target. The risk of a rule $h$ is $R(h)=\Pr_{D}[h(x)\neq f(x)]$, and the best risk in the class is $\Rs=\min_{h\in H}R(h)$. I call the target realizable in $H$ if $\Rs=0$ and agnostic otherwise. This depends only on $f$ and $H$, not on the noise. Under RCN the learner sees $\tilde y=f(x)\oplus Z$, where $Z\sim\mathrm{Bernoulli}(p)$ is independent of $x$ and $p<\tfrac12$.
+
+A short calculation (see the appendix) shows that the error of any rule $h$ on the noisy labels is
+\begin{equation}\label{eq:rcn}
+R_p(h):=\Pr[h(x)\neq\tilde y]=p+(1-2p)R(h).
+\end{equation}
+Since $1-2p>0$, $R_p$ is increasing in $R$, so noise does not change which rule is best: $\arg\min_H R_p=\arg\min_H R$. What it does is shrink the gap between any two rules by a factor $(1-2p)$, so with a finite sample it becomes harder to tell the best rule apart from the others. Most of the results below come back to this.
+
+An atom is a test $a_j=v$. Class $H_1$ has the two constant rules and every rule ``predict 1 iff $a_j=v$''. Class $H_2$ also has every rule ``predict 1 iff $a_j=v$ and $a_k=w$'' with $j\neq k$. So $H_1\subset H_2$ and $R^*_{H_2}\le R^*_{H_1}$. ERM computes the training error of every rule on the noisy labels and returns the smallest one, $\hh$; ties go to the rule with fewer conditions, then to alphabetical order. This gives the best training error, not the best true risk.
+
+From Hoeffding's inequality~\cite[Thm.~6.5]{textbook} and a union bound over $H$ on the noisy data, together with Eq.~\eqref{eq:rcn}, with probability at least $1-\delta$
+\begin{equation}\label{eq:bound}
+R(\hh)-\Rs\;\le\;\frac{1}{1-2p}\sqrt{\frac{2\ln(2|H|/\delta)}{m}} .
+\end{equation}
+I use $\delta=0.05$. Throughout, I split the risk of the learned rule as $R(\hh)=\Rs+[R(\hh)-\Rs]$, the approximation error plus the excess risk.
+
+%======================================================================
+\section{Experimental Design}
+\paragraph{Domains and tasks.}
+I use the inputs of two UCI datasets, MONK's Problems~\cite{thrun1991,uci_monk} and Car Evaluation~\cite{uci_car}. Each has six categorical attributes, and each file contains every combination of attribute values (432 and 1{,}728 points), which I checked when loading. I only use the inputs; the labels come from the concepts in Table~\ref{tab:tasks}. M-complex is the real MONK-1 concept and matches all 432 official labels. The classes have 19 and 138 rules for MONK and 23 and 206 for Car. The simple tasks (M-simple, C-simple) are controls where both classes contain the target. The conjunction tasks (M-conj, C-conj) test whether being able to represent the target helps. In the complex tasks (M-complex, C-complex) both classes have the same $\Rs$, so any difference between them has to come from estimation.
+
+\begin{table}[t]
+\centering\small
+\caption{Target concepts and exact best-in-class risks.}
+\label{tab:tasks}
+\begin{tabular}{llcc}
+\toprule
+Task & Target concept $f$ & $R^*_{H_1}$ & $R^*_{H_2}$\\
+\midrule
+M-simple & $a_5=1$ & 0 & 0\\
+M-conj & $(a_3=1)\wedge(a_6=1)$ & 1/4 & 0\\
+M-complex & $(a_1=a_2)\vee(a_5=1)$ \;[MONK-1] & 1/4 & 1/4\\
+C-simple & safety $=$ high & 0 & 0\\
+C-conj & (safety $=$ high) $\wedge$ (persons $=$ more) & 1/9 & 0\\
+C-complex & (safety $=$ high) $\vee$ (persons $=$ more) & 2/9 & 2/9\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Protocol.}
+For each task I used $m\in\{50,100,200,400\}$ and $p\in\{0,.05,.1,.2,.3\}$, with 20 random repetitions of each. In a repetition I draw $m$ inputs uniformly with replacement and then flip labels, independently for each $p$. $H_1$ and $H_2$ always get exactly the same sample and the same noisy labels, so I can compare them pair by pair. Everything is seeded (NumPy \texttt{SeedSequence}, seed 2026), and the 4{,}800 ERM runs take under a second. I report means over the 20 repetitions with 95\% $t$-intervals; these are only approximate, because the excess risk is often exactly 0. I wrote 96 automated tests, for example checking Table~\ref{tab:tasks}, comparing ERM with a slow brute-force version, checking the flip rates and Eq.~\eqref{eq:rcn}, and checking that a rerun gives identical files.
+
+\paragraph{Extensions.}
+After the main study I added six smaller experiments that were not in the original plan. E1 uses the real Car labels (positive $=$ class $\neq$ unacc); E2 the MONK-3 concept; E3 one ERM run on the official MONK-3 training set, which has some mislabeled examples; E4 a larger class $H_3$; E5 class-conditional noise; and E6 CART compared with exact ERM over depth-2 trees. Details are in the appendix.
+
+%======================================================================
+\section{Results}
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.76\textwidth]{fig2_excess_vs_m.png}
+\caption{Clean excess risk vs.\ sample size $m$ (dashed $H_1$, solid $H_2$).}
+\label{fig:m}
+\end{figure}
+
+\subsection{Noise and sample size (RQ1)}
+To summarize the effect of noise I averaged the excess risk over all tasks, both classes, and all $m$. At $p=0,.05,.1,.2,.3$ it is $0.002$, $0.002$, $0.004$, $0.015$, and $0.052$: almost nothing up to 10\% noise, then a sharp increase. This fits Eq.~\eqref{eq:rcn}: the factor $(1-2p)$ is still $0.8$ at $p=0.1$ but only $0.4$ at $p=0.3$. Averaging over $p$ instead, the excess at $m=50,100,200,400$ is $0.040$, $0.015$, $0.004$, and $0.001$ (Figure~\ref{fig:m}). At $m=400$ only 4 of the 60 (task, class, $p$) cells have any excess at all, all at $p=0.3$, and the largest is $0.025$.
+
+Something that surprised me at first is that even without noise the excess is not always zero for small samples (M-complex/$H_2$ at $m=50$: $0.039\pm0.039$). ERM finds the best rule for the sample, and with 50 points that is not always the best rule overall.
+
+\subsection{Representation vs.\ estimation (RQ2)}
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.76\textwidth]{fig3_risk_decomposition.png}
+\caption{Clean risk of the learned rule (solid) and $\Rs$ (dotted) vs.\ noise rate, $m=100$.}
+\label{fig:decomp}
+\end{figure}
+
+On the two conjunction tasks (M-conj and C-conj), where the target is in $H_2$ but not in $H_1$, $H_2$ has lower clean risk than $H_1$ in every $(m,p)$ cell, with mean paired differences between $-0.065$ and $-0.260$ (Figure~\ref{fig:decomp}). The most interesting case is M-conj at $m=100$, $p=0.3$. Here $H_2$ actually has the larger excess risk ($0.172\pm0.070$ vs.\ $0.050\pm0.033$), but its total risk is still lower (0.172 vs.\ 0.300), because $H_1$ starts from $\Rs=1/4$. So ``the bigger class overfits more'' and ``the bigger class is better'' can both be true at once, and you only see this after separating out the approximation error.
+
+On the two complex tasks (M-complex and C-complex), where neither class contains the target and both have the same $\Rs$, I expected $H_2$ to have higher excess risk at small $m$ and large $p$. That did not happen: the paired differences at $p\ge0.2$ are between $-0.017$ and $+0.025$, every interval includes 0, and the sign changes between $m=50$ and $m=100$ (Table~\ref{tab:decomp}). Looking at the learned rules, $H_2$ almost never used its conjunctions here (1.05 and 0.99 conditions on average on M-complex and C-complex), so it mostly picked the same single atoms that $H_1$ has. To check this, E4 adds an even larger class $H_3$ with 3-atom conjunctions (577 and 1{,}053 rules, same $\Rs$ on every task). On the same samples $H_3$ picked the same rule as $H_2$ in 99.1\% of the trials, and no cell showed a penalty (Table~\ref{tab:h3}).
+
+\begin{table}[t]
+\centering\footnotesize\setlength{\tabcolsep}{4pt}
+\caption{Approximation error $\Rs$ and mean clean excess risk ($\pm$95\% $t$-interval) at corners of the grid.}
+\label{tab:decomp}
+\begin{tabular}{llc ccc}
+\toprule
+Task & $H$ & $\Rs$ & $m{=}50,\,p{=}0$ & $m{=}50,\,p{=}0.3$ & $m{=}400,\,p{=}0.3$\\
+\midrule
+M-conj & $H_1$ & 1/4 & $0.000$ & $0.073\pm0.036$ & $0.000$\\
+       & $H_2$ & 0   & $0.000$ & $0.148\pm0.075$ & $0.000$\\
+M-complex & $H_1$ & 1/4 & $0.025\pm0.036$ & $0.212\pm0.043$ & $0.025\pm0.036$\\
+          & $H_2$ & 1/4 & $0.039\pm0.039$ & $0.196\pm0.044$ & $0.025\pm0.036$\\
+C-conj & $H_1$ & 1/9 & $0.022\pm0.021$ & $0.090\pm0.042$ & $0.011\pm0.016$\\
+       & $H_2$ & 0   & $0.006\pm0.012$ & $0.137\pm0.029$ & $0.007\pm0.015$\\
+C-complex & $H_1$ & 2/9 & $0.000$ & $0.079\pm0.068$ & $0.000$\\
+          & $H_2$ & 2/9 & $0.000$ & $0.087\pm0.067$ & $0.000$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Generality and extensions (RQ3)}
+The jump at $p=0.3$, the decrease with $m$, and $H_2$'s advantage on the conjunction tasks show up in both MONK and Car.
+
+\paragraph{E1: real Car labels.}
+These labels are not realizable in either class: $R^*_{H_1}=31/108\approx0.287$ and $R^*_{H_2}=199/864\approx0.230$. This is the only task where the larger class had a clear estimation cost: at $p=0.3$ its excess is higher by $0.033\pm0.021$, $0.023\pm0.020$, and $0.025\pm0.021$ for $m=50$, 100, and 200. Still, $H_2$'s total risk is lower in all 20 cells, by $0.024$--$0.068$. Here $H_2$ does use its conjunctions (1.83 conditions on average), which is probably why the cost shows up. Also, $H_1$'s two best rules are only $0.013$ apart, so even at $m=400$ with no noise there is some excess (0.011).
+
+\paragraph{E2, E3: MONK-3.} The MONK-3 concept behaves like M-complex and C-complex. On the official MONK-3 training set, ERM learns the same rule from the given noisy labels as from corrected labels, but this is a single sample (Table~\ref{tab:e3}).
+
+\paragraph{E5: class-conditional noise.}
+Here label 1 is flipped with probability $\rho_+$ and label 0 with probability $\rho_-$. Then $\tilde R(h)=c+(1-2\rho_+)\mathrm{FN}(h)+(1-2\rho_-)\mathrm{FP}(h)$ (derived in the appendix), so false negatives and false positives get different weights. If the target is realizable, the best rule makes neither kind of error and is still the minimizer. If not, a different rule can win. With $\rho_-\ge0.35$, ERM on M-complex and C-complex ends up predicting 1 everywhere, with excess $0.211$--$0.250$ at $m=400$, and more data will not fix this. Symmetric noise with the same average rate gives zero excess on the same tasks. I think this is the clearest difference between the realizable and agnostic cases in the project.
+
+\paragraph{E6: greedy CART.}
+On the same samples, depth-2 CART did not reach the lowest possible training error for depth-2 trees in 34\% of the trials. On M-complex this happened in every noise-free trial and left CART $0.028$ worse than exact ERM at $m=400$. With a lot of noise, not fitting the training data perfectly sometimes made CART's clean risk lower, so its errors can go either way (Table~\ref{tab:cart}). This is why I did not want to use CART in the main study.
+
+\paragraph{The bound.}
+No trial exceeded bound~\eqref{eq:bound} (0 of 4{,}800), but it is very loose: the mean excess is at most 17\% of it, it is above 1 in 7 of 80 settings (Table~\ref{tab:bound}), and at $m=400$, $p=0$ it is $0.18$--$0.21$ while the observed excess is 0. It predicts the right direction for $p$, $|H|$, and $m$, but not the size of the effects.
+
+%======================================================================
+\section{Discussion and Conclusion}
+For RQ1, label noise increased the clean excess risk of exact ERM mainly at $p\ge0.2$, and larger samples removed most of that increase. Eq.~\eqref{eq:rcn} explains why: symmetric noise does not change what the learner is looking for; it only makes it harder to find with a limited sample. For RQ2, the difference between $H_1$ and $H_2$ was mostly decided by $\Rs$. On the conjunction tasks and E1, the lower $\Rs$ of $H_2$ outweighed its higher excess; on M-complex, C-complex, and E2, neither class was better. The main lesson for me is that comparing a small and a large class only makes sense after separating approximation and estimation error. For RQ3, these patterns held in both domains and on the real Car labels.
+
+The number of rules $|H|$ by itself did not predict the excess. The extra estimation cost of the larger class only appeared when it actually used its extra rules, and it also mattered how close the second-best rule is. The bound only uses $|H|$, which is one reason it is so loose. Because ERM is exact, I can attribute these differences to $H$, $m$, and $p$ rather than to the search algorithm. Asymmetric noise is different from all of this: there, ERM on an agnostic target can converge to the wrong rule. So poor results on noisy data should not automatically be blamed on the noise; it is worth checking first what the class can represent.
+
+\paragraph{Limitations.} The main labels are synthetic, $D$ is uniform, and the three task types are the same in both domains. The classes are small, so I cannot say anything about trees or larger model families. With 20 repetitions, differences of about $0.02$ or less cannot be detected. Noise is drawn separately for each $p$, and I never study noise that depends on the input. The extensions were added after the main study, and E3 is a single sample.
+
+%======================================================================
+\begin{thebibliography}{9}\footnotesize
+\setlength{\itemsep}{0pt}\setlength{\parsep}{0pt}
+\bibitem{valiant1984} L.~G.~Valiant. A theory of the learnable. \emph{Commun.\ ACM}, 27(11):1134--1142, 1984. doi:10.1145/1968.1972.
+\bibitem{angluin1988} D.~Angluin and P.~Laird. Learning from noisy examples. \emph{Machine Learning}, 2:343--370, 1988. doi:10.1007/BF00116829.
+\bibitem{thrun1991} S.~Thrun et al. The MONK's problems: A performance comparison of different learning algorithms. Tech.\ Rep.\ CMU-CS-91-197, Carnegie Mellon Univ., 1991.
+\bibitem{uci_monk} UCI Machine Learning Repository. MONK's Problems. doi:10.24432/C5R30R.
+\bibitem{uci_car} UCI Machine Learning Repository. Car Evaluation. doi:10.24432/C5JP48.
+\bibitem{textbook} \emph{L\_R\_Book}, draft chapters (CSE 5103 course text), WashU, 2026. Chs.~4 and~6.
+\end{thebibliography}
+
+%======================================================================
+\clearpage
+\appendix
+\begin{center}{\Large\bfseries Appendix}\end{center}
+
+
+%----------------------------------------------------------------------
+\section*{Proofs}
+\paragraph{Proof of Eq.~\eqref{eq:rcn}.}
+Fix $h$. At an input $x$ where $h(x)=f(x)$, the observed label disagrees with $h(x)$ exactly when it is flipped, which happens with probability $p$. Where $h(x)\neq f(x)$, it disagrees when it is \emph{not} flipped, with probability $1-p$. Since $Z$ is independent of $x$, averaging over $x\sim D$ gives
+\[
+R_p(h)=p\,(1-R(h))+(1-p)\,R(h)=p+(1-2p)R(h).
+\]
+Because $p<\tfrac12$, the factor $1-2p$ is positive, so $R_p$ is a strictly increasing function of $R$ and both have the same minimizers in $H$.
+
+\paragraph{Derivation of bound~\eqref{eq:bound}.}
+Each training example is an independent draw $(x_i,\tilde y_i)$ from the noisy distribution: $x_i\sim D$, and each occurrence has its own independent flip. Fix $h\in H$ and let $\hat R(h)=\frac1m\sum_i\mathbf 1[h(x_i)\neq\tilde y_i]$. This is a mean of $m$ i.i.d.\ Bernoulli$(R_p(h))$ variables, so Hoeffding's inequality (Theorem~6.5 of~\cite{textbook}) gives
+\[
+\Pr\big[|\hat R(h)-R_p(h)|>\varepsilon\big]\le 2e^{-2m\varepsilon^2}.
+\]
+A union bound over the $|H|$ rules shows that, with probability at least $1-\delta$, every rule satisfies $|\hat R(h)-R_p(h)|\le\varepsilon$, where
+\[
+\varepsilon=\sqrt{\ln(2|H|/\delta)/(2m)}.
+\]
+Let $h^\star\in\arg\min_H R_p$. On this event, since $\hh$ minimizes $\hat R$,
+\[
+R_p(\hh)\le\hat R(\hh)+\varepsilon\le\hat R(h^\star)+\varepsilon\le R_p(h^\star)+2\varepsilon .
+\]
+By Eq.~\eqref{eq:rcn}, $h^\star$ also minimizes $R$, and $R_p(\hh)-R_p(h^\star)=(1-2p)\,[R(\hh)-\Rs]$. Dividing by $1-2p>0$ and substituting $2\varepsilon=\sqrt{2\ln(2|H|/\delta)/m}$ gives Eq.~\eqref{eq:bound}.
+
+
+%----------------------------------------------------------------------
+\section*{Full Results of the Main Study}
+Table~\ref{tab:bound} gives the numerical value of bound~\eqref{eq:bound} for every configuration with $\delta=0.05$ and natural logarithms. Values above 1 (marked $^{*}$) say nothing, because the excess risk can never exceed 1 anyway. There are 7 such configurations out of 80, all at $m\le100$ with $p\ge0.2$.
+
+\begin{table}[H]
+\centering\small
+\caption{Bound~\eqref{eq:bound} on clean excess risk ($\delta=0.05$); $^{*}$: above 1, hence uninformative.}
+\label{tab:bound}
+\begin{tabular}{ll cccc @{\hspace{14pt}} ll cccc}
+\toprule
+& & \multicolumn{4}{c}{MONK, $m=$} & & & \multicolumn{4}{c}{Car, $m=$}\\
+\cmidrule(lr){3-6}\cmidrule(lr){9-12}
+$H$ & $p$ & 50 & 100 & 200 & 400 & $H$ & $p$ & 50 & 100 & 200 & 400\\
+\midrule
+$H_1$ (19) & 0    & .515 & .364 & .258 & .182 & $H_1$ (23) & 0    & .522 & .369 & .261 & .185\\
+           & .05  & .572 & .405 & .286 & .202 &            & .05  & .581 & .410 & .290 & .205\\
+           & .10  & .644 & .455 & .322 & .228 &            & .10  & .653 & .462 & .327 & .231\\
+           & .20  & .859 & .607 & .429 & .304 &            & .20  & .871 & .616 & .435 & .308\\
+           & .30  & 1.288$^{*}$ & .911 & .644 & .455 & & .30  & 1.306$^{*}$ & .924 & .653 & .462\\
+\midrule
+$H_2$ (138) & 0   & .587 & .415 & .294 & .208 & $H_2$ (206) & 0   & .601 & .425 & .300 & .212\\
+           & .05  & .652 & .461 & .326 & .231 &            & .05  & .667 & .472 & .334 & .236\\
+           & .10  & .734 & .519 & .367 & .259 &            & .10  & .751 & .531 & .375 & .265\\
+           & .20  & .978 & .692 & .489 & .346 &            & .20  & 1.001$^{*}$ & .708 & .500 & .354\\
+           & .30  & 1.468$^{*}$ & 1.038$^{*}$ & .734 & .519 & & .30 & 1.501$^{*}$ & 1.062$^{*}$ & .751 & .531\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:full} extends Table~\ref{tab:decomp} to all six main tasks, adds the $(m{=}400,p{=}0)$ corner, and includes the two grid extensions E1 and E2.
+
+\begin{table}[H]
+\centering\small
+\caption{$\Rs$ and mean clean excess risk at the corners of the grid, all tasks.}
+\label{tab:full}
+\begin{tabular}{llrc cccc}
+\toprule
+Task & $H$ & $|H|$ & $\Rs$ & $m{=}50,p{=}0$ & $m{=}50,p{=}0.3$ & $m{=}400,p{=}0$ & $m{=}400,p{=}0.3$\\
+\midrule
+M-simple & $H_1$ & 19 & 0 & $0.000$ & $0.079\pm0.078$ & $0.000$ & $0.000$\\
+         & $H_2$ & 138 & 0 & $0.000$ & $0.108\pm0.078$ & $0.000$ & $0.000$\\
+M-conj & $H_1$ & 19 & 1/4 & $0.000$ & $0.073\pm0.036$ & $0.000$ & $0.000$\\
+       & $H_2$ & 138 & 0 & $0.000$ & $0.148\pm0.075$ & $0.000$ & $0.000$\\
+M-complex & $H_1$ & 19 & 1/4 & $0.025\pm0.036$ & $0.212\pm0.043$ & $0.000$ & $0.025\pm0.036$\\
+          & $H_2$ & 138 & 1/4 & $0.039\pm0.039$ & $0.196\pm0.044$ & $0.000$ & $0.025\pm0.036$\\
+C-simple & $H_1$ & 23 & 0 & $0.000$ & $0.161\pm0.108$ & $0.000$ & $0.000$\\
+         & $H_2$ & 206 & 0 & $0.000$ & $0.144\pm0.095$ & $0.000$ & $0.000$\\
+C-conj & $H_1$ & 23 & 1/9 & $0.022\pm0.021$ & $0.090\pm0.042$ & $0.000$ & $0.011\pm0.016$\\
+       & $H_2$ & 206 & 0 & $0.006\pm0.012$ & $0.137\pm0.029$ & $0.000$ & $0.007\pm0.015$\\
+C-complex & $H_1$ & 23 & 2/9 & $0.000$ & $0.079\pm0.068$ & $0.000$ & $0.000$\\
+          & $H_2$ & 206 & 2/9 & $0.000$ & $0.087\pm0.067$ & $0.000$ & $0.000$\\
+\midrule
+E1 Car-orig & $H_1$ & 23 & 31/108 & $0.038\pm0.017$ & $0.112\pm0.053$ & $0.011\pm0.011$ & $0.043\pm0.016$\\
+            & $H_2$ & 206 & 199/864 & $0.046\pm0.019$ & $0.145\pm0.058$ & $0.003\pm0.003$ & $0.048\pm0.018$\\
+E2 M3-concept & $H_1$ & 19 & 13/36 & $0.021\pm0.016$ & $0.091\pm0.027$ & $0.001\pm0.003$ & $0.011\pm0.012$\\
+              & $H_2$ & 138 & 13/36 & $0.021\pm0.016$ & $0.100\pm0.027$ & $0.001\pm0.003$ & $0.015\pm0.014$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{fig1_excess_vs_noise.png}
+\caption{Clean excess risk vs.\ noise rate, $m=100$.}
+\label{fig:noise}
+\end{figure}
+
+\noindent Figure~\ref{fig:train} compares training error on the noisy labels, training error on the clean labels, and clean population risk. On realizable tasks, noisy training error tracks $p$ while clean risk stays near 0. On complex tasks, training error falls below the noisy optimum, an optimistic bias of the minimized empirical risk (e.g.\ C-complex at $p=0.3$: 0.358 vs.\ 0.389).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{fig4_train_vs_population.png}
+\caption{Training error vs.\ clean risk ($H_2$, $m=100$); dotted: minimum noisy risk $p+(1-2p)\Rs$.}
+\label{fig:train}
+\end{figure}
+
+%----------------------------------------------------------------------
+\section*{Extensions E1--E6}
+\subsection*{E1 and E2: Real Car Labels and MONK-3}
+Figure~\ref{fig:ext} shows the two grid extensions; their values at the corners of the grid are included in Table~\ref{tab:full}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{extensions/ext_excess.png}
+\caption{E1 and E2: excess risk vs.\ noise rate at $m=100$ (left) and vs.\ $m$ (right).}
+\label{fig:ext}
+\end{figure}
+
+\subsection*{E3: Official MONK-3 Training Set}
+The official \texttt{monks-3.train} contains 122 distinct points. Six of them (4.9\%) carry labels that contradict the documented MONK-3 concept, consistent with the documented ``5\% class noise''. I ran exact ERM once on the file's labels and once on the same inputs relabeled by the true concept. Risks are computed exactly over all 432 points. This is a single fixed sample, so there are no replicates or intervals.
+
+\begin{table}[H]
+\centering\small
+\caption{Exact ERM on the official MONK-3 training set (same for $H_1$ and $H_2$).}
+\label{tab:e3}
+\begin{tabular}{l c c c c c}
+\toprule
+Training labels & Learned rule & Train risk (given labels) & Train risk (clean) & $R(\hh)$ & Excess\\
+\midrule
+Official (noisy) & $a_2=2$ & 0.328 & 0.295 & 13/36 $\approx$ 0.361 & 0\\
+True concept & $a_2=2$ & 0.295 & 0.295 & 13/36 $\approx$ 0.361 & 0\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\noindent $\Rs=13/36$ is attained by $a_2=1$ and by $a_2=2$ in both classes, so the learned rule is a best-in-class rule, and all of its error is approximation error.
+
+\subsection*{E4: A Larger Class $H_3$}
+$H_3$ adds all conjunctions of three atoms on distinct attributes to $H_2$, giving $|H_3|=577$ (MONK) and $1{,}053$ (Car) with no semantic duplicates. It was run on the six main tasks with the main study's seed and task keys. Random streams do not depend on the class, so $H_3$ saw exactly the same inputs and noisy labels as $H_1$ and $H_2$; this was checked trial by trial for all 2{,}400 trials. On every task $R^*_{H_3}=R^*_{H_2}$, so $H_3$ adds capacity without any approximation gain. This extension was added after the main study and was not pre-registered. In Table~\ref{tab:h3}, ``same rule'' is the share of the 400 paired trials per task in which both classes learned the same rule, $\Delta$ is $H_3-H_2$ in clean excess risk ($\pm$95\% $t$-interval), and ``conditions'' is the mean number of conditions in $H_3$'s learned rules.
+
+\begin{table}[H]
+\centering\footnotesize\setlength{\tabcolsep}{5pt}
+\caption{$H_3$ vs.\ $H_2$ on identical trials.}
+\label{tab:h3}
+\begin{tabular}{l c c c c c}
+\toprule
+Task & $\Rs$ ($H_2{=}H_3$) & Same rule & $\Delta$, $m{=}50$, $p{=}0.3$ & $\Delta$, $m{=}100$, $p{=}0.3$ & Conditions ($H_3$)\\
+\midrule
+M-simple  & 0   & 100.0\% & $0.000$ & $0.000$ & 1.03\\
+M-conj    & 0   & 98.2\%  & $+0.004\pm0.020$ & $-0.021\pm0.021$ & 2.00\\
+M-complex & 1/4 & 99.5\%  & $0.000$ & $0.000$ & 1.06\\
+C-simple  & 0   & 100.0\% & $0.000$ & $0.000$ & 1.02\\
+C-conj    & 0   & 96.8\%  & $-0.003\pm0.005$ & $-0.006\pm0.007$ & 2.02\\
+C-complex & 2/9 & 100.0\% & $0.000$ & $0.000$ & 0.99\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Over all 120 (task, $m$, $p$) cells, no paired interval for $H_3-H_2$ lies above 0. One lies just below 0 (M-conj, $m=100$, $p=0.3$), which is consistent with chance at this number of cells. Only 0.9\% of $H_3$'s learned rules have three conditions. No $H_3$ trial exceeded bound~\eqref{eq:bound}, and the largest ratio of mean excess to the bound is $0.135$.
+
+\emph{Interpretation (an inference, not a test).} Each 3-atom rule predicts 1 on only 1.6--8.3\% of the domain, so its risk is far from $\Rs$ and ERM almost never prefers it. On every task, the number of rules within $0.05$ of $\Rs$ is the same in $H_2$ and $H_3$. Estimation cost therefore seems to track the number of \emph{near-optimal} rules rather than $|H|$ itself, whereas bound~\eqref{eq:bound} charges $\ln|H|$ for every rule.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\textwidth]{extensions/ext_h3_excess.png}
+\caption{E4: excess risk vs.\ $m$ for $H_1$--$H_3$ (dashed $p=10\%$, solid $p=30\%$).}
+\label{fig:h3}
+\end{figure}
+
+\subsection*{E5: Class-Conditional Noise}
+Under class-conditional noise (CCN), a clean label $y=1$ is flipped with probability $\rho_+$ and $y=0$ with probability $\rho_-$, independently for each sampled occurrence; RCN is the case $\rho_+=\rho_-$. Let $\pi=\Pr[f(x)=1]$, $\mathrm{FN}(h)=\Pr[h(x)=0,f(x)=1]$ and $\mathrm{FP}(h)=\Pr[h(x)=1,f(x)=0]$.
+
+\begin{lemma}\label{lem:ccn}
+For $\rho_+,\rho_-<\tfrac12$, $\tilde R(h):=\Pr[h(x)\neq\tilde y]=\pi\rho_++(1-\pi)\rho_-+(1-2\rho_+)\,\mathrm{FN}(h)+(1-2\rho_-)\,\mathrm{FP}(h)$.
+If $\Rs=0$, the minimizers of $\tilde R$ over $H$ are exactly the rules with $R(h)=0$.
+\end{lemma}
+\begin{proof}
+On a positive point, $h$ errs on the noisy label with probability $\rho_+$ if $h(x)=1$ and $1-\rho_+=\rho_++(1-2\rho_+)$ if $h(x)=0$; negative points are symmetric with $\rho_-$. Summing over $D$ gives the formula. If $\Rs=0$, a rule with $R(h)=0$ has $\mathrm{FN}=\mathrm{FP}=0$, and any other rule has a positive weighted error, because both weights are positive.
+\end{proof}
+
+\noindent For agnostic targets the weighted minimizer can differ from the clean one. ERM is then inconsistent for clean risk: it converges to $\tilde h^*=\arg\min_H\tilde R$, whose \emph{bias} $R(\tilde h^*)-\Rs$ no sample size removes. All five settings have mean flip rate $0.2$: $(\rho_+,\rho_-)\in\{(0.2,0.2),(0.35,0.05),(0.05,0.35),(0.4,0),(0,0.4)\}$. The setting $(0.1,0.3)$ was avoided because it is an exact tie between the clean optimum and the constant~1 on both complex tasks. Each setting was run on the six main tasks, both classes, the full $m$ grid, and 20 replicates (4{,}800 runs; random streams disjoint from all other runs). Realized flip rates per class were within $0.006$ of the nominal values. Table~\ref{tab:ccn} lists the (task, class) pairs with positive bias, with the observed excess at $m=400$; all other pairs, including all six realizable pairs and every symmetric setting, have bias 0. Its last column is the excess at $m=400$ under symmetric noise with the same mean rate.
+
+\begin{table}[H]
+\centering\footnotesize\setlength{\tabcolsep}{5pt}
+\caption{Pairs with positive bias under class-conditional noise. $^\dagger$\,persons=more and safety=high (tied).}
+\label{tab:ccn}
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{l l l c c c}
+\toprule
+Task / class & $(\rho_+,\rho_-)$ & Noisy minimizer $\tilde h^*$ & Bias & Excess, $m{=}400$ & Excess at $(0.2,0.2)$\\
+\midrule
+M-complex / $H_1$, $H_2$ & $(0.05,0.35)$ & constant 1 & $1/4$ & $0.225\pm0.036$ & $0.000$\\
+                         & $(0,0.4)$     & constant 1 & $1/4$ & $0.250$ & $0.000$\\
+C-complex / $H_1$, $H_2$ & $(0.05,0.35)$ & constant 1 & $2/9$ & $0.211\pm0.023$ & $0.000$\\
+                         & $(0,0.4)$     & constant 1 & $2/9$ & $0.222$ & $0.000$\\
+C-conj / $H_1$           & $(0.05,0.35)$ & 2 tied atoms$^\dagger$ & $1/9$ & $0.100\pm0.016$ & $0.000$\\
+                         & $(0,0.4)$     & 2 tied atoms$^\dagger$ & $1/9$ & $0.111$ & $0.000$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\noindent The direction matters: flipping \emph{negatives} more often makes false positives cheap, so the learner drifts toward predicting 1, while $(0.35,0.05)$ and $(0.4,0)$ cause no bias on these tasks. On realizable pairs the mean excess at $m=400$ is at most $0.057$ (C-simple/$H_2$ at $(0.4,0)$), and it still decreases with $m$; asymmetric noise there only shrinks the noisy gap to the runner-up (e.g.\ to $0.044$ for C-simple/$H_2$ at $(0.4,0)$), which slows identification.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{extensions/ext_ccn_excess.png}
+\caption{E5: excess risk vs.\ $m$ (dashed $H_1$, solid $H_2$; dotted: largest bias).}
+\label{fig:ccn}
+\end{figure}
+
+\subsection*{E6: Greedy CART vs.\ Exact ERM}
+The features are one binary indicator per atom ($17$ for MONK, $21$ for Car). Let $T_2$ be the class of decision trees of depth at most 2 over these tests (at most $83{,}302$ and $155{,}318$ syntactic trees). Exact ERM over $T_2$ is computed by enumeration: for each root test the two subtrees are independent, and each takes the best of a leaf or one further test. Ties prefer fewer leaves, then the lower test index. Tests check it against explicit enumeration of all trees. I compare, on the main study's samples and RCN labels (paired, checked trial by trial): exact ERM over $T_2$ (ERM-$T_2$), scikit-learn~1.9.1 CART with Gini splits and \texttt{max\_depth=2} (CART-d2, same class $T_2$), fully grown CART (CART-full), and ERM-$H_2$ from the main study. $T_2$ is richer than $H_2$: it contains disjunctions and negated tests, so $R^*_{T_2}=0$ on every task except M-complex ($2/9$). In Table~\ref{tab:cart}, ``gap $>0$'' is the share of the 400 trials per task in which CART-d2's training error exceeded the exact minimum over $T_2$, and $\Delta$ is CART-d2 minus ERM-$T_2$ in clean risk ($\pm$95\% $t$-interval).
+
+\begin{table}[H]
+\centering\footnotesize\setlength{\tabcolsep}{4pt}
+\caption{CART-d2 optimization gap and clean risks at $m=400$.}
+\label{tab:cart}
+\begin{tabular}{l c c c c c c c c}
+\toprule
+ & & & \multicolumn{2}{c}{$\Delta$ at $m{=}400$} & \multicolumn{4}{c}{Clean risk at $m{=}400$, $p{=}0.3$}\\
+\cmidrule(lr){4-5}\cmidrule(lr){6-9}
+Task & $R^*_{T_2}$ & Gap $>0$ & $p{=}0$ & $p{=}0.3$ & ERM-$H_2$ & ERM-$T_2$ & CART-d2 & CART-full\\
+\midrule
+M-simple  & 0   & 21.0\% & $0.000$ & $-0.006\pm0.020$ & 0.000 & 0.017 & 0.010 & 0.284\\
+M-conj    & 0   & 13.0\% & $0.000$ & $0.000$ & 0.000 & 0.000 & 0.000 & 0.283\\
+M-complex & 2/9 & 99.2\% & $+0.028$ & $+0.059\pm0.028$ & 0.275 & 0.264 & 0.323 & 0.313\\
+C-simple  & 0   & 30.5\% & $0.000$ & $-0.067\pm0.025$ & 0.000 & 0.073 & 0.006 & 0.325\\
+C-conj    & 0   & 20.8\% & $0.000$ & $+0.006\pm0.020$ & 0.007 & 0.018 & 0.024 & 0.303\\
+C-complex & 0   & 18.2\% & $0.000$ & $-0.004\pm0.009$ & 0.222 & 0.008 & 0.004 & 0.320\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Over all 2{,}400 samples, CART-d2 missed the empirical optimum in 33.8\% of trials; the share rises with noise from 16.7\% at $p=0$ (entirely M-complex) to 67.1\% at $p=0.3$. On noise-free data it misses only on M-complex, the XOR-like MONK-1 concept, where a greedy Gini split is myopic: there CART-d2 is $0.028$ worse than ERM-$T_2$ in clean risk in every replicate at $m=400$. At high noise the sign can reverse: CART-d2's failure to fit the noisy labels exactly acts like regularization, and its clean risk is lower than exact ERM's in 8 of 120 cells (e.g.\ C-simple, $m=400$, $p=0.3$). CART's differences from exact ERM are therefore not a property of the class; they mix optimization and estimation effects of either sign. Fully grown CART (96 leaves on average at $m=400$) nearly interpolates the noisy sample, and its clean risk at $m=400$ is $0.006$, $0.062$, $0.111$, $0.206$ and $0.305$ for $p=0,\dots,0.3$, roughly $p$ itself.
+
+The richer class $T_2$ also illustrates RQ2. On C-complex, where $T_2$ represents the target but $H_2$ does not, ERM-$T_2$ reaches $0.008$ at $m=400$, $p=0.3$ against $0.222$ for $H_2$. On C-simple, where both represent it, the larger class pays an estimation cost instead ($0.073$ vs.\ $0.000$). Unlike $H_3$ (Table~\ref{tab:h3}), $T_2$ contains many rules close to the target, so its size does show up.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{extensions/ext_cart_risk.png}
+\caption{E6: clean risk vs.\ noise rate, $m=100$.}
+\label{fig:cart}
+\end{figure}
+
+\end{document}

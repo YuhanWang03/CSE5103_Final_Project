@@ -1,0 +1,19 @@
+dataset,task_id,target_concept,expected_relation,H,H_size,domain_size,positive_rate,best_in_class_risk,best_in_class_risk_fraction,target_in_H,n_best_rules,best_rules
+MONK,M-simple,a5 == 1,realizable in H1 and H2,H1,19,432,0.25,0.0,0,True,1,a5=1
+MONK,M-simple,a5 == 1,realizable in H1 and H2,H2,138,432,0.25,0.0,0,True,1,a5=1
+MONK,M-simple,a5 == 1,realizable in H1 and H2,H3,577,432,0.25,0.0,0,True,1,a5=1
+MONK,M-conj,(a3 == 1) AND (a6 == 1),realizable in H2 only,H1,19,432,0.25,0.25,1/4,False,3,CONST_0 | a3=1 | a6=1
+MONK,M-conj,(a3 == 1) AND (a6 == 1),realizable in H2 only,H2,138,432,0.25,0.0,0,True,1,a3=1 AND a6=1
+MONK,M-conj,(a3 == 1) AND (a6 == 1),realizable in H2 only,H3,577,432,0.25,0.0,0,True,1,a3=1 AND a6=1
+MONK,M-complex,(a1 == a2) OR (a5 == 1)  [MONK-1],not representable in H1 or H2,H1,19,432,0.5,0.25,1/4,False,1,a5=1
+MONK,M-complex,(a1 == a2) OR (a5 == 1)  [MONK-1],not representable in H1 or H2,H2,138,432,0.5,0.25,1/4,False,1,a5=1
+MONK,M-complex,(a1 == a2) OR (a5 == 1)  [MONK-1],not representable in H1 or H2,H3,577,432,0.5,0.25,1/4,False,1,a5=1
+Car,C-simple,safety == high,realizable in H1 and H2,H1,23,1728,0.3333333333333333,0.0,0,True,1,safety=high
+Car,C-simple,safety == high,realizable in H1 and H2,H2,206,1728,0.3333333333333333,0.0,0,True,1,safety=high
+Car,C-simple,safety == high,realizable in H1 and H2,H3,1053,1728,0.3333333333333333,0.0,0,True,1,safety=high
+Car,C-conj,(safety == high) AND (persons == more),realizable in H2 only,H1,23,1728,0.1111111111111111,0.1111111111111111,1/9,False,1,CONST_0
+Car,C-conj,(safety == high) AND (persons == more),realizable in H2 only,H2,206,1728,0.1111111111111111,0.0,0,True,1,persons=more AND safety=high
+Car,C-conj,(safety == high) AND (persons == more),realizable in H2 only,H3,1053,1728,0.1111111111111111,0.0,0,True,1,persons=more AND safety=high
+Car,C-complex,(safety == high) OR (persons == more),not representable in H1 or H2,H1,23,1728,0.5555555555555556,0.2222222222222222,2/9,False,2,persons=more | safety=high
+Car,C-complex,(safety == high) OR (persons == more),not representable in H1 or H2,H2,206,1728,0.5555555555555556,0.2222222222222222,2/9,False,2,persons=more | safety=high
+Car,C-complex,(safety == high) OR (persons == more),not representable in H1 or H2,H3,1053,1728,0.5555555555555556,0.2222222222222222,2/9,False,2,persons=more | safety=high

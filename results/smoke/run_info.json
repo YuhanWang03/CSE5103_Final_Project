@@ -1,0 +1,42 @@
+{
+  "run_date": "2026-12-11",
+  "global_seed": 2026,
+  "repeats": 2,
+  "m_grid": [
+    50,
+    400
+  ],
+  "p_grid": [
+    0.0,
+    0.2
+  ],
+  "classes": [
+    "H1",
+    "H2"
+  ],
+  "tasks": [
+    "M-simple",
+    "M-conj",
+    "M-complex",
+    "C-simple",
+    "C-conj",
+    "C-complex"
+  ],
+  "n_trial_rows": 96,
+  "grid_runtime_seconds": 0.023,
+  "python": "3.11.5",
+  "numpy": "2.4.4",
+  "pandas": "2.3.3",
+  "data_sources": {
+    "MONK": {
+      "file": "data/raw/monk/monks-1.test",
+      "url": "https://archive.ics.uci.edu/dataset/70/monk+s+problems",
+      "domain_size": 432
+    },
+    "Car": {
+      "file": "data/raw/car/car.data",
+      "url": "https://archive.ics.uci.edu/dataset/19/car+evaluation",
+      "domain_size": 1728
+    }
+  }
+}
