@@ -8,7 +8,7 @@ CSE 5103 (WashU) final project. This is a theory-guided empirical study of how t
 
 The study uses exact empirical risk minimization over two explicitly defined, nested Boolean rule classes. The full design is in [`CSE5103_Project_Handoff_for_Claude_Codex.md`](CSE5103_Project_Handoff_for_Claude_Codex.md), and measured results are in [`findings.md`](findings.md).
 
-> Status: the experiments below have been run. The revised proposal ([`report/revised_proposal.md`](report/revised_proposal.md)) has **not** yet been approved by the instructor.
+> Status: complete. All experiments below have been run. The final report is [`report/report.pdf`](report/report.pdf) and the presentation slides are [`Presentation_Learning_under_Label_Noise.pdf`](Presentation_Learning_under_Label_Noise.pdf).
 
 ## Setup
 
